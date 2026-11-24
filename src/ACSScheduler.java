@@ -51,13 +51,13 @@ public class ACSScheduler implements Scheduler {
             Process current = null;
             boolean fromTier2 = false;
 
-            // Tier 2 has higher priority
-            if (!tier2.isEmpty()) {
+            // Tier 1 has higher priority
+            if (!tier1.isEmpty()) {
+            current = tier1.pollFirst();
+            }
+            else if (!tier2.isEmpty()) {
                 current = tier2.pickNext(time);
                 fromTier2 = true;
-            }
-            else if (!tier1.isEmpty()) {
-                current = tier1.pollFirst();
             }
 
             // Handle IDLE time
