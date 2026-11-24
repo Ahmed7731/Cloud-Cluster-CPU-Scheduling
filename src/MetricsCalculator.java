@@ -23,12 +23,14 @@ public class MetricsCalculator {
     public static double averageTurnaround(List<Process> ps) {
         double sum = 0;
         for (Process p : ps) sum += turnaround(p);
+        if (ps.isEmpty()) return 0;
         return sum / ps.size();
     }
 
     public static double averageResponse(List<Process> ps) {
         double sum = 0;
         for (Process p : ps) sum += response(p);
+        if (ps.isEmpty()) return 0;
         if (ps.isEmpty()) return 0;
         return sum / ps.size();
     }
