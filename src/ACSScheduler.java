@@ -13,108 +13,54 @@ public class ACSScheduler implements Scheduler {
         int time = 0;
 
         ArrayDeque<Process> tier1 = new ArrayDeque<Process>();
-
         PriorityTier tier2 = new PriorityTier(4);
-
         List<Step> steps = new ArrayList<Step>();
-
         boolean[] arrived = new boolean[ps.size()];
 
         Process last = null;
 
         while (true) {
 
-            // Add newly arrived processes
-            for (int i = 0; i < ps.size(); i++) {
-                Process p = ps.get(i);
+            addArrivals(ps, arrived, tier1, time);
 
-                if (!arrived[i] && p.arrival <= time) {
-                    tier1.addLast(p);
-                    arrived[i] = true;
-                }
-            }
-
-            // Check if all processes are finished
-            boolean done = true;
-
-            for (Process p : ps) {
-                if (p.remaining > 0) {
-                    done = false;
-                    break;
-                }
-            }
-
-            if (done) {
+            if (allFinished(ps)) {
                 break;
             }
-
             Process current = null;
             boolean fromTier2 = false;
 
-            // Tier 1 has higher priority
             if (!tier1.isEmpty()) {
-            current = tier1.pollFirst();
-            }
-            else if (!tier2.isEmpty()) {
-                current = tier2.pickNext(time);
+                current = tier1.peekFirst();
+            } else if (!tier2.isEmpty()) {
+                current = tier2.peekNext(time);
                 fromTier2 = true;
             }
 
-            // Handle IDLE time
             if (current == null) {
-
-                steps.add(new Step(
-                        time,
-                        "IDLE",
-                        new ArrayList<String>(tier1.stream()
-                                .map(p -> p.name + " (remaining: " + p.remaining + ", Priority: " + p.priority + ")")
-                                .toList()),
-                        tier2.snapshot(time)
-                ));
-
+                steps.add(new Step(time, "IDLE", tier1Snapshot(tier1), tier2.snapshot(time)));
                 time++;
+                last = null;
                 continue;
             }
 
-            // Context Switch
-            if (last != null && !last.name.equals(current.name)) {
+            boolean hadCS = false;
+
+            if (last != null && !last.name.equals(current.name) && cs > 0) {
+                hadCS = true;
 
                 for (int i = 0; i < cs; i++) {
-
-                    for (int j = 0; j < ps.size(); j++) {
-                        Process p = ps.get(j);
-
-                        if (!arrived[j] && p.arrival <= time) {
-                            tier1.addLast(p);
-                            arrived[j] = true;
-                        }
-                    }
-
-                    List<String> q1 = new ArrayList<String>();
-
-                    for (Process p : tier1) {
-                        q1.add(p.name + " (remaining: " + p.remaining
-                                + ", Priority: " + p.priority + ")");
-                    }
-
-                    steps.add(new Step(
-                            time,
-                            "CS",
-                            q1,
-                            tier2.snapshot(time)
-                    ));
-
+                    addArrivals(ps, arrived, tier1, time);
+                    steps.add(new Step(time, "CS", tier1Snapshot(tier1), tier2.snapshot(time)));
                     time++;
                 }
-            }
 
-            // Run the selected process
+                removeFromQueue(current, fromTier2, tier1, tier2);
+            }
             int runTime;
 
             if (fromTier2) {
                 runTime = current.remaining;
-            }
-            else {
+            } else {
                 runTime = Math.min(quantum, current.remaining);
             }
 
@@ -124,50 +70,66 @@ public class ACSScheduler implements Scheduler {
 
             for (int i = 0; i < runTime; i++) {
 
-                // Add arrivals during execution
-                for (int j = 0; j < ps.size(); j++) {
-                    Process p = ps.get(j);
+                addArrivals(ps, arrived, tier1, time);
 
-                    if (!arrived[j] && p.arrival <= time) {
-                        tier1.addLast(p);
-                        arrived[j] = true;
-                    }
+                steps.add(new Step(time, current.name, tier1Snapshot(tier1), tier2.snapshot(time)));
+
+                if (i == 0 && !hadCS) {
+                    removeFromQueue(current, fromTier2, tier1, tier2);
                 }
-
-                List<String> q1 = new ArrayList<String>();
-
-                for (Process p : tier1) {
-                    q1.add(p.name + " (remaining: " + p.remaining
-                            + ", Priority: " + p.priority + ")");
-                }
-
-                steps.add(new Step(
-                        time,
-                        current.name,
-                        q1,
-                        tier2.snapshot(time)
-                ));
 
                 current.remaining--;
                 time++;
             }
 
-            // Check what happens after execution
             if (current.remaining == 0) {
-
                 current.finish = time;
-
-            }
-            else if (!fromTier2) {
-
-                // Move process from Tier 1 to Tier 2
+            } else if (!fromTier2) {
                 tier2.add(current, time);
-
             }
 
             last = current;
         }
 
         return new Result(steps, ps);
+    }
+
+    private void addArrivals(List<Process> ps, boolean[] arrived, ArrayDeque<Process> tier1, int time) {
+        for (int i = 0; i < ps.size(); i++) {
+            Process p = ps.get(i);
+
+            if (!arrived[i] && p.arrival <= time) {
+                tier1.addLast(p);
+                arrived[i] = true;
+            }
+        }
+    }
+
+    private boolean allFinished(List<Process> ps) {
+        for (Process p : ps) {
+            if (p.remaining > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void removeFromQueue(Process p, boolean fromTier2, ArrayDeque<Process> tier1, PriorityTier tier2) {
+        if (fromTier2) {
+            tier2.remove(p);
+        } else {
+            tier1.pollFirst();
+        }
+    }
+
+    private List<String> tier1Snapshot(ArrayDeque<Process> tier1) {
+        List<String> lines = new ArrayList<String>();
+
+        for (Process p : tier1) {
+            lines.add(p.name + " (remaining: " + p.remaining
+                    + ", Priority: " + p.priority + ")");
+        }
+
+        return lines;
     }
 }
