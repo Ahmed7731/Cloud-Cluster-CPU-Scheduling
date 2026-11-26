@@ -80,3 +80,30 @@ plt.savefig("plots/4_testcase_comparison.png", dpi=300)
 plt.close()
 
 print("Updated plots saved successfully!")
+
+# 5 and 6. Per test case: Avg Waiting / Avg Turnaround vs Q, one line for each CS (ACS)
+test_names = sorted(acs_df["testcase"].unique())
+
+for metric, label, filename in [
+    ("avgWaiting", "Average Waiting Time", "5_waiting_per_testcase.png"),
+    ("avgTurnaround", "Average Turnaround Time", "6_turnaround_per_testcase.png"),
+]:
+    fig, axes = plt.subplots(2, 4, figsize=(16, 8))
+    axes = axes.flatten()
+    for i, name in enumerate(test_names):
+        ax = axes[i]
+        sub_test = acs_df[acs_df["testcase"] == name]
+        for cs in sorted(sub_test["CS"].unique()):
+            sub = sub_test[sub_test["CS"] == cs].sort_values("Q")
+            ax.plot(sub["Q"], sub[metric], marker="o", linewidth=2, label=f"CS = {cs}")
+        ax.set_title(name, fontweight="bold")
+        ax.set_xlabel("Time Quantum (Q)")
+        ax.set_ylabel(label)
+        ax.set_xticks(sorted(sub_test["Q"].unique()))
+        ax.legend(fontsize=8)
+    for j in range(len(test_names), len(axes)):
+        axes[j].axis("off")
+    fig.suptitle(f"ACS {label} vs. Q for every test case (one line per CS)", fontsize=14, fontweight="bold")
+    plt.tight_layout()
+    plt.savefig("plots/" + filename, dpi=200)
+    plt.close()
