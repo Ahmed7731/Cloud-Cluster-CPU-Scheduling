@@ -1,4 +1,3 @@
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,7 +29,7 @@ public class PriorityTier {
         return waitingList.isEmpty();
     }
 
-    public Process pickNext(int time) {
+    public Process peekNext(int time) {
         if (waitingList.isEmpty()) {
             return null;
         }
@@ -48,31 +47,28 @@ public class PriorityTier {
             }
         }
 
-        waitingList.remove(bestProcess);
+        return bestProcess;
+    }
+
+    public void remove(Process p) {
+        waitingList.remove(p);
+    }
+
+    public Process pickNext(int time) {
+        Process bestProcess = peekNext(time);
+
+        if (bestProcess != null) {
+            waitingList.remove(bestProcess);
+        }
 
         return bestProcess;
     }
 
     public List<String> snapshot(int time) {
-        List<Process> sortedList = new ArrayList<>(waitingList);
-
-        for (Process p : sortedList) {
-            p.priority = getEffectivePriority(p, time);
-        }
-
-        for (int i = 0; i < sortedList.size(); i++) {
-            for (int j = i + 1; j < sortedList.size(); j++) {
-                if (sortedList.get(j).priority < sortedList.get(i).priority) {
-                    Process temp = sortedList.get(i);
-                    sortedList.set(i, sortedList.get(j));
-                    sortedList.set(j, temp);
-                }
-            }
-        }
-
         List<String> lines = new ArrayList<>();
 
-        for (Process p : sortedList) {
+        for (Process p : waitingList) {
+            p.priority = getEffectivePriority(p, time);
             lines.add(p.name + " (remaining: " + p.remaining
                     + ", Priority: " + p.priority + ")");
         }
