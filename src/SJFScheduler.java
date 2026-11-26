@@ -21,6 +21,7 @@ public class SJFScheduler implements Scheduler {
             if (shortest == null) {
                 steps.add(new Step(time, "IDLE"));
                 time++;
+                last = null; 
                 continue;
             }
             if (last != null && !last.name.equals(shortest.name) && cs > 0) {
